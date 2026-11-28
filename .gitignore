@@ -1,0 +1,18 @@
+# Entorno virtual
+venv/
+.venv/
+
+# Variables de entorno y claves (NO se suben)
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
