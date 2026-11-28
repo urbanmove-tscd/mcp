@@ -18,11 +18,6 @@ for nombre, url in SERVICIOS.items():
         spec,
         client=httpx2.AsyncClient(base_url=url),
         name=nombre,
-        route_maps=[
-            # endpoints que NO quieres que use el agente
-            RouteMap(pattern=r".*/health", mcp_type=MCPType.EXCLUDE),
-            RouteMap(pattern=r".*expire.*", mcp_type=MCPType.EXCLUDE),
-        ],
     )
     mcp.mount(sub, namespace=nombre)
 
