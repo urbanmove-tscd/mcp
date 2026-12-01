@@ -1,7 +1,7 @@
 # Entorno virtual
 venv/
 .venv/
-
+env.example
 # Variables de entorno y claves (NO se suben)
 .env
 
