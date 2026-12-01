@@ -19,7 +19,7 @@ from openai import AsyncOpenAI
 
 load_dotenv()
 
-MODELO = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+MODELO = os.getenv("OPENAI_MODEL", "gemini-3.1-flash-lite")
 SERVIDOR_MCP = os.getenv("MCP_SERVER", "mcp_server.py")
 MAX_PASOS = 8  # máximo de vueltas modelo <-> herramientas por cada mensaje del usuario
 
