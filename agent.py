@@ -15,12 +15,11 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastmcp import Client
-from openai import APIConnectionError, APIStatusError, AsyncOpenAI
+from openai import AsyncOpenAI
 
 load_dotenv()
 
 MODELO = os.getenv("OPENAI_MODEL", "gemini-3.1-flash-lite")
-MODELO_RESPALDO = os.getenv("OPENAI_MODEL_FALLBACK")  # opcional: modelo alternativo si el principal falla
 SERVIDOR_MCP = os.getenv("MCP_SERVER", "mcp_server.py")
 MAX_PASOS = 8  # máximo de vueltas modelo <-> herramientas por cada mensaje del usuario
 
@@ -33,8 +32,7 @@ SISTEMA = (
     "tiene sentido, propón una alternativa. Responde siempre en español y de forma breve."
 )
 
-# max_retries: la librería reintenta sola los errores temporales (429, 5xx) con espera creciente.
-cliente_openai = AsyncOpenAI(max_retries=1, timeout=20)
+cliente_openai = AsyncOpenAI()
 
 
 def a_formato_openai(herramienta) -> dict:
@@ -61,29 +59,13 @@ async def ejecutar_herramienta(mcp: Client, nombre: str, args: dict) -> str:
     return texto or "{}"
 
 
-async def pedir_al_modelo(mensajes: list, herramientas: list):
-    """Llama al modelo; si está saturado o caído, prueba el modelo de respaldo (si hay uno)."""
-    modelos = [MODELO] + ([MODELO_RESPALDO] if MODELO_RESPALDO else [])
-    ultimo_error = None
-    for modelo in modelos:
-        print(f"[MODELO] petición a {modelo} ({len(mensajes)} mensajes en el historial)")
-        try:
-            return await cliente_openai.chat.completions.create(
-                model=modelo, messages=mensajes, tools=herramientas
-            )
-        except (APIStatusError, APIConnectionError) as exc:
-            temporal = isinstance(exc, APIConnectionError) or exc.status_code in (429, 500, 502, 503, 504)
-            if not temporal:
-                raise
-            print(f"[AVISO] {modelo} no disponible ({exc.__class__.__name__}: {exc})")
-            ultimo_error = exc
-    raise ultimo_error
-
-
 async def responder(mcp: Client, herramientas: list, mensajes: list) -> str:
     """Un turno completo: el modelo puede encadenar varias llamadas a herramientas."""
     for _ in range(MAX_PASOS):
-        resp = await pedir_al_modelo(mensajes, herramientas)
+        print(f"[MODELO] petición a {MODELO} ({len(mensajes)} mensajes en el historial)")
+        resp = await cliente_openai.chat.completions.create(
+            model=MODELO, messages=mensajes, tools=herramientas
+        )
         msg = resp.choices[0].message
 
         if not msg.tool_calls:
@@ -94,9 +76,14 @@ async def responder(mcp: Client, herramientas: list, mensajes: list) -> str:
             {
                 "role": "assistant",
                 "content": msg.content,
-                # model_dump conserva los campos extra del proveedor. Gemini añade aquí la
-                # "thought_signature" (extra_content) y exige recibirla de vuelta; si se pierde, da 400.
-                "tool_calls": [t.model_dump(exclude_none=True) for t in msg.tool_calls],
+                "tool_calls": [
+                    {
+                        "id": t.id,
+                        "type": "function",
+                        "function": {"name": t.function.name, "arguments": t.function.arguments},
+                    }
+                    for t in msg.tool_calls
+                ],
             }
         )
 
@@ -138,7 +125,6 @@ async def main() -> None:
                 respuesta = await responder(mcp, herramientas, mensajes)
             except Exception as exc:  # noqa: BLE001
                 print(f"[ERROR] {exc}")
-                print("(Ese mensaje no se ha procesado: vuelve a escribirlo.)")
                 del mensajes[antes:]  # descarta el turno que falló para no corromper el historial
                 continue
             print(f"\nAgente: {respuesta}\n")
