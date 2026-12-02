@@ -34,7 +34,7 @@ SISTEMA = (
 )
 
 # max_retries: la librería reintenta sola los errores temporales (429, 5xx) con espera creciente.
-cliente_openai = AsyncOpenAI(max_retries=6, timeout=60)
+cliente_openai = AsyncOpenAI(max_retries=1, timeout=20)
 
 
 def a_formato_openai(herramienta) -> dict:
