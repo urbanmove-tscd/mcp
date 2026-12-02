@@ -72,20 +72,7 @@ async def responder(mcp: Client, herramientas: list, mensajes: list) -> str:
             mensajes.append({"role": "assistant", "content": msg.content})
             return msg.content or ""
 
-        mensajes.append(
-            {
-                "role": "assistant",
-                "content": msg.content,
-                "tool_calls": [
-                    {
-                        "id": t.id,
-                        "type": "function",
-                        "function": {"name": t.function.name, "arguments": t.function.arguments},
-                    }
-                    for t in msg.tool_calls
-                ],
-            }
-        )
+        mensajes.append(msg.model_dump(exclude_none=True))
 
         for llamada in msg.tool_calls:
             nombre = llamada.function.name
